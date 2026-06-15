@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Study Tracker</title>
+<style>
+  :root {
+    --green: #1a7a3c;
+    --green-light: #e6f4ec;
+    --green-mid: #2d9e54;
+    --teal: #0d6e6e;
+    --gold: #b8860b;
+    --dark: #1a1a2e;
+    --header-bg: #1a3c2a;
+    --row-alt: #f0f7f3;
+    --border: #b2d8c3;
+    --done-bg: #c8f7d8;
+    --done-text: #1a7a3c;
+    --pending-bg: #fff3cd;
+    --pending-text: #856404;
+    --progress-bg: #e0e0e0;
+    --font-main: 'Segoe UI', Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font-main); background: #f5f7f5; color: #1a1a2e; min-height: 100vh; }
+
+  /* ===== SETUP SCREEN ===== */
+  #setup-screen {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #1a3c2a 0%, #0d6e6e 100%);
+    padding: 20px;
+  }
+  .setup-card {
+    background: white; border-radius: 16px; padding: 40px 36px;
+    max-width: 520px; width: 100%; box-shadow: 0 8px 40px rgba(0,0,0,0.25);
+  }
+  .setup-card h1 { color: var(--header-bg); font-size: 1.7rem; margin-bottom: 6px; }
+  .setup-card p { color: #666; font-size: 0.9rem; margin-bottom: 28px; }
+  .form-group { margin-bottom: 20px; }
+  .form-group label { display: block; font-weight: 600; font-size: 0.85rem; color: #333; margin-bottom: 6px; }
+  .form-group input, .form-group select {
+    width: 100%; padding: 10px 13px; border: 1.5px solid #ccc; border-radius: 8px;
+    font-size: 0.95rem; transition: border-color 0.2s;
+  }
+  .form-group input:focus, .form-group select:focus { border-color: var(--green); outline: none; }
+  .category-row { display: flex; gap: 10px; margin-bottom: 10px; }
+  .category-row input { flex: 2; }
+  .category-row select { flex: 1; min-width: 90px; }
+  .add-cat-btn {
+    background: none; border: 1.5px dashed var(--green); color: var(--green);
+    padding: 8px 18px; border-radius: 8px; cursor: pointer; font-size: 0.85rem;
+    width: 100%; margin-top: 4px;
+  }
+  .add-cat-btn:hover { background: var(--green-light); }
+  .remove-cat { background: none; border: none; color: #c00; cursor: pointer; font-size: 1.1rem; padding: 0 4px; }
+  .generate-btn {
+    width: 100%; padding: 13px; background: var(--header-bg); color: white;
+    border: none; border-radius: 10px; font-size: 1rem; font-weight: 700;
+    cursor: pointer; margin-top: 10px; letter-spacing: 0.5px;
+    transition: background 0.2s;
+  }
+  .generate-btn:hover { background: var(--green-mid); }
+
+  /* ===== TRACKER SCREEN ===== */
+  #tracker-screen { display: none; }
+
+  /* Dashboard */
+  .dashboard {
+    background: var(--header-bg); color: white; padding: 18px 24px 0 24px;
+  }
+  .dash-title {
+    text-align: center; font-size: 1.55rem; font-weight: 800; letter-spacing: 1.5px;
+    padding: 10px 0 6px; border-bottom: 2px solid rgba(255,255,255,0.2);
+    text-transform: uppercase;
+  }
+  .dash-panels {
+    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0;
+    border-top: 2px solid rgba(255,255,255,0.15);
+    margin-top: 6px;
+  }
+  .dash-panel {
+    padding: 12px 16px; border-right: 1.5px solid rgba(255,255,255,0.15);
+  }
+  .dash-panel:last-child { border-right: none; }
+  .dash-panel h3 {
+    font-size: 0.7rem; letter-spacing: 1px; text-transform: uppercase;
+    color: rgba(255,255,255,0.6); margin-bottom: 8px;
+  }
+  .dash-stat { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 0.82rem; }
+  .dash-stat .label { color: rgba(255,255,255,0.75); }
+  .dash-stat .value { font-weight: 700; color: #7fffb2; }
+  .progress-bar-wrap { margin: 4px 0 2px; }
+  .progress-bar-wrap .pb-label { font-size: 0.72rem; color: rgba(255,255,255,0.55); margin-bottom: 2px; }
+  .progress-bar { height: 6px; background: rgba(255,255,255,0.15); border-radius: 99px; }
+  .progress-bar .fill { height: 100%; background: #7fffb2; border-radius: 99px; transition: width 0.5s; }
+  .dash-start { font-size: 0.8rem; color: rgba(255,255,255,0.6); padding: 8px 16px; }
+
+  /* Week nav */
+  .week-nav {
+    background: #f0f7f3; border-bottom: 2px solid var(--border);
+    padding: 10px 16px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+  }
+  .week-nav span { font-size: 0.8rem; font-weight: 600; color: #555; margin-right: 4px; }
+  .week-btn {
+    padding: 4px 13px; border-radius: 20px; border: 1.5px solid var(--border);
+    font-size: 0.78rem; cursor: pointer; background: white; color: #333;
+    transition: all 0.15s; font-weight: 600;
+  }
+  .week-btn.active { background: var(--header-bg); color: white; border-color: var(--header-bg); }
+  .week-btn:hover:not(.active) { background: var(--green-light); }
+
+  /* Table container */
+  .table-wrap { overflow-x: auto; padding: 0 0 60px 0; }
+  table {
+    border-collapse: collapse; width: 100%; min-width: 700px;
+    font-size: 0.82rem;
+  }
+  thead tr { background: var(--header-bg); color: white; }
+  thead th {
+    padding: 9px 10px; text-align: center; font-weight: 700;
+    border: 1.5px solid rgba(255,255,255,0.25); font-size: 0.78rem;
+    letter-spacing: 0.3px;
+  }
+  thead th:first-child, thead th:nth-child(2) { text-align: left; }
+  tbody tr { border-bottom: 1px solid var(--border); }
+  tbody tr:nth-child(odd) { background: white; }
+  tbody tr:nth-child(even) { background: var(--row-alt); }
+  .week-label-cell {
+    font-weight: 700; color: var(--header-bg); font-size: 0.8rem;
+    padding: 8px 10px; white-space: nowrap; vertical-align: middle;
+    background: #daeee5 !important; border-right: 2px solid var(--border);
+    min-width: 70px;
+  }
+  .section-cell { padding: 8px 10px; font-weight: 600; color: var(--teal); min-width: 110px; }
+  .target-cell { padding: 8px 10px; color: #444; min-width: 160px; font-size: 0.78rem; }
+  .day-cell { text-align: center; padding: 5px 4px; min-width: 52px; }
+  .day-toggle {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 36px; height: 28px; border-radius: 6px; cursor: pointer;
+    font-size: 0.88rem; font-weight: 700; border: 1.5px solid #ccc;
+    background: var(--pending-bg); color: var(--pending-text);
+    transition: all 0.15s; user-select: none;
+  }
+  .day-toggle.done { background: var(--done-bg); color: var(--done-text); border-color: #6dcc9a; }
+  .completion-cell { text-align: center; padding: 8px 6px; min-width: 70px; }
+  .pct-badge {
+    display: inline-block; padding: 2px 8px; border-radius: 20px;
+    font-size: 0.75rem; font-weight: 700;
+    background: #eee; color: #555;
+  }
+  .pct-badge.full { background: var(--done-bg); color: var(--done-text); }
+  .pct-badge.mid { background: #fff3cd; color: #856404; }
+  .week-section-header td {
+    background: #d0e8dc !important; font-weight: 800; color: var(--header-bg);
+    padding: 7px 10px; font-size: 0.8rem; letter-spacing: 0.4px; border-top: 2px solid var(--border);
+  }
+
+  /* Weekly summary row */
+  .week-summary-row td {
+    background: #1a3c2a !important; color: white !important;
+    font-weight: 700; font-size: 0.78rem; padding: 5px 10px;
+  }
+  .week-summary-row .w-pct { color: #7fffb2; }
+
+  /* Floating reset */
+  .fab {
+    position: fixed; bottom: 22px; right: 22px; z-index: 99;
+    background: var(--header-bg); color: white; border: none;
+    border-radius: 50px; padding: 10px 22px; font-size: 0.85rem;
+    font-weight: 700; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .fab:hover { background: var(--green-mid); }
+
+  @media (max-width: 600px) {
+    .dash-panels { grid-template-columns: 1fr; }
+    .dash-panel { border-right: none; border-bottom: 1px solid rgba(255,255,255,0.15); }
+  }
+</style>
+</head>
+<body>
+
+<!-- ======== SETUP SCREEN ======== -->
+<div id="setup-screen">
+  <div class="setup-card">
+    <h1>📋 Study Tracker Setup</h1>
+    <p>Configure your tracker once — it will generate your full weekly plan automatically.</p>
+
+    <div class="form-group">
+      <label>📅 Start Date</label>
+      <input type="date" id="start-date">
+    </div>
+
+    <div class="form-group">
+      <label>🎯 Total Days (target duration)</label>
+      <input type="number" id="total-days" min="7" max="365" placeholder="e.g. 90">
+    </div>
+
+    <div class="form-group">
+      <label>📂 Categories (max 5) — name + target per day</label>
+      <div id="category-list"></div>
+      <button class="add-cat-btn" id="add-cat-btn">+ Add Category</button>
+    </div>
+
+    <button class="generate-btn" onclick="generateTracker()">🚀 Generate Tracker</button>
+  </div>
+</div>
+
+<!-- ======== TRACKER SCREEN ======== -->
+<div id="tracker-screen">
+  <div class="dashboard">
+    <div class="dash-title" id="tracker-title">STUDY TRACKER</div>
+    <div class="dash-panels">
+      <div class="dash-panel">
+        <h3>📅 Timeline Progress</h3>
+        <div class="dash-stat"><span class="label">Days Completed</span><span class="value" id="days-done">0</span></div>
+        <div class="dash-stat"><span class="label">Days Remaining</span><span class="value" id="days-left">—</span></div>
+        <div class="dash-stat"><span class="label">Overall Progress</span><span class="value" id="overall-pct">0%</span></div>
+      </div>
+      <div class="dash-panel">
+        <h3>📊 Category Progress</h3>
+        <div id="cat-progress-list"></div>
+      </div>
+      <div class="dash-panel">
+        <h3>📆 Weekly Progress</h3>
+        <div id="weekly-progress-list" style="max-height:130px;overflow-y:auto;"></div>
+      </div>
+    </div>
+    <div class="dash-start" id="start-label"></div>
+  </div>
+
+  <div class="week-nav">
+    <span>Jump to:</span>
+    <div id="week-nav-buttons"></div>
+  </div>
+
+  <div class="table-wrap">
+    <table id="main-table">
+      <thead>
+        <tr>
+          <th>Week</th>
+          <th>Section</th>
+          <th>Target</th>
+          <th>Day 1</th><th>Day 2</th><th>Day 3</th><th>Day 4</th>
+          <th>Day 5</th><th>Day 6</th><th>Day 7</th>
+          <th>Completion %</th>
+        </tr>
+      </thead>
+      <tbody id="main-tbody"></tbody>
+    </table>
+  </div>
+
+  <button class="fab" onclick="resetTracker()">↩ Reset / New Tracker</button>
+</div>
+
+<script>
+// ============================================================
+//  STATE
+// ============================================================
+let trackerData = null; // { startDate, totalDays, categories:[{name,target}], weeks:[{wk, rows:[{section,target,days:[bool*7]}]}] }
+
+// ============================================================
+//  SETUP
+// ============================================================
+const catList = document.getElementById('category-list');
+const addCatBtn = document.getElementById('add-cat-btn');
+
+function makeCategoryRow(name='', target='') {
+  const row = document.createElement('div');
+  row.className = 'category-row';
+  row.innerHTML = `
+    <input type="text" placeholder="Category name (e.g. Math)" value="${name}" class="cat-name">
+    <input type="text" placeholder="Daily target" value="${target}" class="cat-target">
+    <button class="remove-cat" title="Remove">✕</button>
+  `;
+  row.querySelector('.remove-cat').onclick = () => {
+    if (catList.children.length > 1) row.remove();
+    syncAddBtn();
+  };
+  catList.appendChild(row);
+  syncAddBtn();
+}
+
+function syncAddBtn() {
+  addCatBtn.style.display = catList.children.length >= 5 ? 'none' : 'block';
+}
+
+addCatBtn.onclick = () => makeCategoryRow();
+
+// default 2 categories on load
+makeCategoryRow('Category 1','');
+makeCategoryRow('Category 2','');
+
+// set default start date to today
+document.getElementById('start-date').valueAsDate = new Date();
+
+function generateTracker() {
+  const startVal = document.getElementById('start-date').value;
+  const totalDays = parseInt(document.getElementById('total-days').value);
+  if (!startVal) { alert('Please pick a start date.'); return; }
+  if (!totalDays || totalDays < 7) { alert('Total days must be at least 7.'); return; }
+
+  const cats = [];
+  document.querySelectorAll('.category-row').forEach(r => {
+    const n = r.querySelector('.cat-name').value.trim();
+    const t = r.querySelector('.cat-target').value.trim();
+    if (n) cats.push({ name: n, target: t || '—' });
+  });
+  if (cats.length === 0) { alert('Add at least one category.'); return; }
+
+  const numWeeks = Math.ceil(totalDays / 7);
+
+  const weeks = [];
+  for (let w = 1; w <= numWeeks; w++) {
+    const rows = cats.map(c => ({
+      section: c.name,
+      target: c.target,
+      days: [false,false,false,false,false,false,false]
+    }));
+    weeks.push({ wk: w, rows });
+  }
+
+  trackerData = { startDate: startVal, totalDays, categories: cats, weeks };
+  saveData();
+  renderTracker();
+}
+
+// ============================================================
+//  RENDER TRACKER
+// ============================================================
+function renderTracker() {
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('tracker-screen').style.display = 'block';
+
+  const { startDate, totalDays, weeks } = trackerData;
+  const sd = new Date(startDate);
+
+  // Title
+  document.getElementById('tracker-title').textContent =
+    `${totalDays}-DAY STUDY TRACKER`;
+
+  // Start label
+  document.getElementById('start-label').textContent =
+    `Starts: ${formatDate(sd)}`;
+
+  // Dashboard
+  updateDashboard();
+
+  // Week nav
+  const navDiv = document.getElementById('week-nav-buttons');
+  navDiv.innerHTML = '';
+  weeks.forEach((w, i) => {
+    const b = document.createElement('button');
+    b.className = 'week-btn' + (i===0?' active':'');
+    b.textContent = `W${w.wk}`;
+    b.onclick = () => {
+      document.querySelectorAll('.week-btn').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');
+      document.getElementById(`week-anchor-${w.wk}`)?.scrollIntoView({behavior:'smooth', block:'start'});
+    };
+    navDiv.appendChild(b);
+  });
+
+  // Table
+  renderTable();
+}
+
+function renderTable() {
+  const tbody = document.getElementById('main-tbody');
+  tbody.innerHTML = '';
+
+  trackerData.weeks.forEach(w => {
+    // Week section header row
+    const headerRow = document.createElement('tr');
+    headerRow.className = 'week-section-header';
+    headerRow.id = `week-anchor-${w.wk}`;
+    const headerTd = document.createElement('td');
+    headerTd.colSpan = 11;
+    headerTd.textContent = `── Week ${w.wk} ──`;
+    headerRow.appendChild(headerTd);
+    tbody.appendChild(headerRow);
+
+    // Category rows
+    w.rows.forEach((row, ri) => {
+      const tr = document.createElement('tr');
+
+      // Week label (only on first row)
+      const weekTd = document.createElement('td');
+      weekTd.className = 'week-label-cell';
+      weekTd.textContent = ri === 0 ? `Week ${w.wk}` : '';
+      if (ri === 0) weekTd.rowSpan = w.rows.length;
+      if (ri === 0) tr.appendChild(weekTd);
+
+      const sectionTd = document.createElement('td');
+      sectionTd.className = 'section-cell';
+      sectionTd.textContent = row.section;
+      tr.appendChild(sectionTd);
+
+      const targetTd = document.createElement('td');
+      targetTd.className = 'target-cell';
+      targetTd.textContent = row.target;
+      tr.appendChild(targetTd);
+
+      // Days 1-7
+      row.days.forEach((done, di) => {
+        const td = document.createElement('td');
+        td.className = 'day-cell';
+        const btn = document.createElement('div');
+        btn.className = 'day-toggle' + (done ? ' done' : '');
+        btn.textContent = done ? '✓' : '—';
+        btn.title = done ? 'Click to mark Pending' : 'Click to mark Done';
+        btn.onclick = () => toggleDay(w.wk, ri, di, btn);
+        td.appendChild(btn);
+        tr.appendChild(td);
+      });
+
+      // Completion %
+      const compTd = document.createElement('td');
+      compTd.className = 'completion-cell';
+      const pct = Math.round((row.days.filter(Boolean).length / 7) * 100);
+      const badge = document.createElement('span');
+      badge.className = 'pct-badge' + (pct===100?' full':pct>0?' mid':'');
+      badge.textContent = pct + '%';
+      compTd.appendChild(badge);
+      tr.appendChild(compTd);
+
+      tbody.appendChild(tr);
+    });
+
+    // Week summary row
+    const sumRow = document.createElement('tr');
+    sumRow.className = 'week-summary-row';
+    const sumTd = document.createElement('td');
+    sumTd.colSpan = 3;
+    sumTd.textContent = `Week ${w.wk} Summary`;
+    sumRow.appendChild(sumTd);
+    for (let d=0;d<7;d++) {
+      const td = document.createElement('td');
+      const allDone = w.rows.every(r=>r.days[d]);
+      td.textContent = allDone && w.rows.length>0 ? '✓' : '—';
+      td.style.textAlign='center';
+      td.style.color = allDone ? '#7fffb2' : 'rgba(255,255,255,0.35)';
+      sumRow.appendChild(td);
+    }
+    const wPct = Math.round(w.rows.flatMap(r=>r.days).filter(Boolean).length /
+      (w.rows.length * 7) * 100);
+    const wTd = document.createElement('td');
+    wTd.textContent = wPct + '%';
+    wTd.className = 'w-pct'; wTd.style.textAlign='center';
+    sumRow.appendChild(wTd);
+    tbody.appendChild(sumRow);
+  });
+}
+
+function toggleDay(wk, rowIdx, dayIdx, btn) {
+  const weekObj = trackerData.weeks.find(w=>w.wk===wk);
+  weekObj.rows[rowIdx].days[dayIdx] = !weekObj.rows[rowIdx].days[dayIdx];
+  const done = weekObj.rows[rowIdx].days[dayIdx];
+  btn.className = 'day-toggle' + (done?' done':'');
+  btn.textContent = done ? '✓' : '—';
+
+  // Update completion badge
+  const tr = btn.closest('tr');
+  const badge = tr.querySelector('.pct-badge');
+  const pct = Math.round(weekObj.rows[rowIdx].days.filter(Boolean).length / 7 * 100);
+  badge.textContent = pct + '%';
+  badge.className = 'pct-badge' + (pct===100?' full':pct>0?' mid':'');
+
+  saveData();
+  updateDashboard();
+  updateWeekSummaryRow(wk);
+}
+
+function updateWeekSummaryRow(wk) {
+  const weekObj = trackerData.weeks.find(w=>w.wk===wk);
+  // find the summary row
+  const rows = document.querySelectorAll('.week-summary-row');
+  rows.forEach(row => {
+    if (row.querySelector('td')?.textContent?.includes(`Week ${wk} Summary`)) {
+      const cells = row.querySelectorAll('td');
+      for (let d=0;d<7;d++) {
+        const allDone = weekObj.rows.every(r=>r.days[d]);
+        cells[d+1].textContent = allDone && weekObj.rows.length>0 ? '✓' : '—';
+        cells[d+1].style.color = allDone ? '#7fffb2' : 'rgba(255,255,255,0.35)';
+      }
+      const wPct = Math.round(weekObj.rows.flatMap(r=>r.days).filter(Boolean).length /
+        (weekObj.rows.length * 7) * 100);
+      cells[8].textContent = wPct + '%';
+    }
+  });
+}
+
+function updateDashboard() {
+  const { startDate, totalDays, weeks, categories } = trackerData;
+  const sd = new Date(startDate);
+  const today = new Date();
+  today.setHours(0,0,0,0); sd.setHours(0,0,0,0);
+  const elapsed = Math.max(0, Math.min(totalDays, Math.floor((today - sd) / 86400000)));
+  const remaining = Math.max(0, totalDays - elapsed);
+
+  document.getElementById('days-done').textContent = elapsed;
+  document.getElementById('days-left').textContent = remaining;
+
+  const allDays = weeks.flatMap(w=>w.rows.flatMap(r=>r.days));
+  const totalDone = allDays.filter(Boolean).length;
+  const overallPct = allDays.length ? Math.round(totalDone/allDays.length*100) : 0;
+  document.getElementById('overall-pct').textContent = overallPct + '%';
+
+  // Category progress
+  const catDiv = document.getElementById('cat-progress-list');
+  catDiv.innerHTML = '';
+  categories.forEach(cat => {
+    const catDays = weeks.flatMap(w => w.rows.filter(r=>r.section===cat.name).flatMap(r=>r.days));
+    const catPct = catDays.length ? Math.round(catDays.filter(Boolean).length/catDays.length*100) : 0;
+    catDiv.innerHTML += `
+      <div class="dash-stat">
+        <span class="label">${cat.name}</span>
+        <span class="value">${catPct}%</span>
+      </div>
+      <div class="progress-bar"><div class="fill" style="width:${catPct}%"></div></div>
+    `;
+  });
+
+  // Weekly progress
+  const wDiv = document.getElementById('weekly-progress-list');
+  wDiv.innerHTML = '';
+  weeks.forEach(w => {
+    const wDays = w.rows.flatMap(r=>r.days);
+    const wPct = wDays.length ? Math.round(wDays.filter(Boolean).length/wDays.length*100) : 0;
+    wDiv.innerHTML += `
+      <div class="dash-stat">
+        <span class="label">Week ${w.wk}</span>
+        <span class="value">${wPct}%</span>
+      </div>
+    `;
+  });
+}
+
+// ============================================================
+//  PERSISTENCE (localStorage)
+// ============================================================
+function saveData() {
+  localStorage.setItem('studyTrackerData', JSON.stringify(trackerData));
+}
+
+function loadData() {
+  const raw = localStorage.getItem('studyTrackerData');
+  if (raw) {
+    try { trackerData = JSON.parse(raw); return true; }
+    catch { return false; }
+  }
+  return false;
+}
+
+function resetTracker() {
+  if (!confirm('Reset everything and start a new tracker? All progress will be lost.')) return;
+  localStorage.removeItem('studyTrackerData');
+  trackerData = null;
+  document.getElementById('tracker-screen').style.display = 'none';
+  document.getElementById('setup-screen').style.display = 'flex';
+}
+
+// ============================================================
+//  HELPERS
+// ============================================================
+function formatDate(d) {
+  return d.toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' });
+}
+
+// ============================================================
+//  INIT
+// ============================================================
+if (loadData()) {
+  renderTracker();
+}
+</script>
+</body>
+</html>
